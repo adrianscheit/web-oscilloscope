@@ -24,6 +24,7 @@ one small CSS file, and one bundled script.
 - **Tests:** `bun test` using `bun:test` (`describe`/`test`/`expect`).
 - **CI/CD:** `.github/workflows/pipeline.yml` uses `oven-sh/setup-bun@v2`, then
   `bun install --frozen-lockfile`, `bun test`, `bun run build`, and deploys `pages/`.
+  `.github/dependabot.yml` keeps the Bun dependencies and GitHub Actions updated weekly (grouped).
 
 ## Commands
 
@@ -78,6 +79,14 @@ bunx serve pages   # local preview
   Static grid/labels are cached in an offscreen canvas and repainted every frame via `drawImage`.
   Recompute the cached background on `resize()` / `ResizeObserver`; if paused, redraw the frozen
   traces from the last sampled buffers.
+- **Canvas 2D is intentional; do not rewrite the plots in WebGL2.** Two plots with ≤6 traces at
+  screen resolution are far below the point where 2D canvas (GPU-composited, with `alpha: false`)
+  is a bottleneck, and WebGL would cost text rendering, line quality, context-loss handling and a
+  much larger, harder-to-test bundle for no user-visible gain. Keep per-frame allocations low,
+  reuse the typed arrays created in `ChannelAnalyzer`, and keep the decimation paths (translucent
+  min/max ribbon for waveforms, per-column peak for spectra when samples > 8× width) so large FFT
+  sizes (`16384`, `32768`) stay cheap without hiding spikes. If profiling ever shows a real
+  problem, first lower the redraw rate or cache gradients before considering a GPU pipeline.
 - **Pause semantics.** Pausing suspends the `AudioContext` and stops sampling; the last frame stays
   visible. Unpausing resumes the context. Browsers may keep the context suspended until a user
   gesture — the UI shows a prompt and listens for `pointerdown`/`keydown` to resume.

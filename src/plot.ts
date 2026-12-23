@@ -35,7 +35,9 @@ export const formatFrequency = (hz: number): string => {
 };
 
 const get2d = (canvas: HTMLCanvasElement): CanvasRenderingContext2D => {
-    const ctx = canvas.getContext('2d');
+    // The background always fills the whole canvas, so an opaque context is safe
+    // and lets the browser skip alpha blending on every frame.
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('2D canvas is not supported by this browser.');
     return ctx;
 };
@@ -248,24 +250,88 @@ export const drawWaveform = (
     const length = data.length;
     if (length < 2) return;
 
-    const scaleX = width / length;
     const scaleY = plotHeight / 255;
 
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.8;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 8;
-
-    ctx.beginPath();
-    for (let i = 0; i < length; i++) {
-        const x = (i - triggerOffset) * scaleX;
-        const y = data[i]! * scaleY;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    if (length / width <= 8) {
+        const scaleX = width / length;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let i = 0; i < length; i++) {
+            const x = (i - triggerOffset) * scaleX;
+            const y = data[i]! * scaleY;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
     }
+
+    // More samples than pixels: draw a translucent min/max ribbon per pixel
+    // column. This keeps large FFT sizes cheap without hiding narrow spikes,
+    // and stays readable instead of turning into a solid block.
+    const columns = Math.max(1, Math.floor(width));
+    const mins = new Float32Array(columns).fill(plotHeight);
+    const maxs = new Float32Array(columns);
+    const valid = new Uint8Array(columns);
+
+    for (let column = 0; column < columns; column++) {
+        const rawStart = Math.floor((column * length) / columns) + triggerOffset;
+        const rawEnd = Math.floor(((column + 1) * length) / columns) + triggerOffset;
+        const start = Math.max(0, rawStart);
+        const end = Math.min(length, rawEnd <= rawStart ? rawStart + 1 : rawEnd);
+        if (start >= end) continue;
+
+        let min = 255;
+        let max = 0;
+        for (let i = start; i < end; i++) {
+            const value = data[i]!;
+            if (value < min) min = value;
+            if (value > max) max = value;
+        }
+        mins[column] = min * scaleY;
+        maxs[column] = max * scaleY;
+        valid[column] = 1;
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    let column = 0;
+    while (column < columns) {
+        while (column < columns && !valid[column]) column++;
+        if (column >= columns) break;
+        const runStart = column;
+        while (column + 1 < columns && valid[column + 1]) column++;
+        const runEnd = column;
+
+        for (let c = runStart; c <= runEnd; c++) {
+            const y = maxs[c]!;
+            if (c === runStart) ctx.moveTo(c + 0.5, y);
+            else ctx.lineTo(c + 0.5, y);
+        }
+        for (let c = runEnd; c >= runStart; c--) {
+            ctx.lineTo(c + 0.5, mins[c]!);
+        }
+        ctx.closePath();
+        column = runEnd + 1;
+    }
+
+    const ribbon = ctx.createLinearGradient(0, 0, 0, plotHeight);
+    ribbon.addColorStop(0, toRgba(color, 0.16));
+    ribbon.addColorStop(0.5, toRgba(color, 0.32));
+    ribbon.addColorStop(1, toRgba(color, 0.16));
+    ctx.fillStyle = ribbon;
+    ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
     ctx.stroke();
     ctx.restore();
 };
@@ -319,19 +385,43 @@ export const drawSpectrum = (
 
     let maxIndex = 0;
     let maxValue = fftData[0]!;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, plotHeight);
-    for (let i = 0; i < length; i++) {
+    for (let i = 1; i < length; i++) {
         const value = fftData[i]!;
         if (value > maxValue) {
             maxValue = value;
             maxIndex = i;
         }
-        ctx.lineTo(i * scaleX, plotHeight - value * amplitudeScale);
     }
-    ctx.lineTo((length - 1) * scaleX, plotHeight);
+
+    const xs: number[] = [];
+    const ys: number[] = [];
+    if (length / width <= 8) {
+        for (let i = 0; i < length; i++) {
+            xs.push(i * scaleX);
+            ys.push(plotHeight - fftData[i]! * amplitudeScale);
+        }
+    } else {
+        // More bins than pixels: keep the peak value of each pixel column so
+        // narrow tones are not lost while the path stays short.
+        const columns = Math.max(1, Math.floor(width));
+        for (let column = 0; column < columns; column++) {
+            const start = Math.floor((column * length) / columns);
+            const end = Math.max(start + 1, Math.floor(((column + 1) * length) / columns));
+            let peak = 0;
+            for (let i = start; i < end && i < length; i++) {
+                const value = fftData[i]!;
+                if (value > peak) peak = value;
+            }
+            xs.push((column + 0.5) / columns * width);
+            ys.push(plotHeight - peak * amplitudeScale);
+        }
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, plotHeight);
+    for (let i = 0; i < xs.length; i++) ctx.lineTo(xs[i]!, ys[i]!);
+    ctx.lineTo(xs[xs.length - 1] ?? 0, plotHeight);
     ctx.closePath();
     const fill = ctx.createLinearGradient(0, 0, 0, plotHeight);
     fill.addColorStop(0, toRgba(color, 0.38));
@@ -347,11 +437,9 @@ export const drawSpectrum = (
     ctx.shadowColor = color;
     ctx.shadowBlur = 8;
     ctx.beginPath();
-    for (let i = 0; i < length; i++) {
-        const x = i * scaleX;
-        const y = plotHeight - fftData[i]! * amplitudeScale;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    for (let i = 0; i < xs.length; i++) {
+        if (i === 0) ctx.moveTo(xs[i]!, ys[i]!);
+        else ctx.lineTo(xs[i]!, ys[i]!);
     }
     ctx.stroke();
     ctx.restore();
