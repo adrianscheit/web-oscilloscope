@@ -51,17 +51,17 @@ export class ChannelAnalyzer {
     readonly gainControl: HTMLLabelElement;
 
     private readonly color: string;
-    private readonly fftSize: number;
     private readonly sampleRate: number;
-    private readonly centerIndex: number;
-    private readonly maxShift: number;
-    private readonly timeData: ByteArray;
-    private readonly fftData: ByteArray;
+    private fftSize: number;
+    private centerIndex: number;
+    private maxShift: number;
+    private timeData: ByteArray;
+    private fftData: ByteArray;
 
     constructor(audioContext: AudioContext, settings: Settings, { label, color }: ChannelInfo) {
         this.color = color;
-        this.fftSize = settings.fftSize;
         this.sampleRate = audioContext.sampleRate;
+        this.fftSize = settings.fftSize;
         this.centerIndex = Math.floor(settings.fftSize / 2);
         this.maxShift = maxTriggerShift(settings.fftSize, settings.xStabilization);
 
@@ -77,6 +77,18 @@ export class ChannelAnalyzer {
 
         this.gain.connect(this.analyzer);
         this.gainControl = createGainControl(label, color, this.gain);
+    }
+
+    /** Applies new settings in place, reallocating buffers only when the FFT size changes. */
+    applySettings(settings: Settings): void {
+        this.centerIndex = Math.floor(settings.fftSize / 2);
+        this.maxShift = maxTriggerShift(settings.fftSize, settings.xStabilization);
+        if (settings.fftSize === this.fftSize) return;
+
+        this.fftSize = settings.fftSize;
+        this.analyzer.fftSize = settings.fftSize;
+        this.timeData = new Uint8Array(settings.fftSize);
+        this.fftData = new Uint8Array(this.analyzer.frequencyBinCount);
     }
 
     sample(): void {

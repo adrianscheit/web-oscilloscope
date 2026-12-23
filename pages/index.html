@@ -24,64 +24,58 @@
     <div id="error" class="banner error" role="alert" hidden></div>
 
     <header class="bar">
-        <div class="bar-row">
-            <h1 class="brand">OSC<span>·WEB</span></h1>
+        <h1 class="brand">OSC<span>·WEB</span></h1>
 
-            <form id="options" class="panel">
-                <label title="Acquisition length (FFT size) in samples. Larger values give finer frequency resolution and a longer time window.">
-                    ACQ
-                    <select id="fftSize" name="fftSize">
-                        <option>256</option>
-                        <option>512</option>
-                        <option>1024</option>
-                        <option selected>2048</option>
-                        <option>4096</option>
-                        <option>8192</option>
-                        <option>16384</option>
-                        <option>32768</option>
-                    </select>
-                </label>
-                <label title="Trigger search window as a percentage of the view. 0 disables stabilization.">
-                    TRIG
-                    <input id="xStabilization" name="xStabilization" type="number" min="0" max="20" step="1"
-                        value="10" />
-                    %
-                </label>
-                <label class="check" title="Hold the current frame and suspend audio capture.">
-                    <input id="paused" name="paused" type="checkbox" />
-                    HOLD
-                </label>
-                <label class="check" title="Show or hide the FFT spectrum plot.">
-                    <input id="showFft" name="showFft" type="checkbox" checked />
-                    FFT
-                </label>
-                <button type="submit">SET</button>
-            </form>
+        <form id="options" class="panel">
+            <label title="Acquisition length (FFT size) in samples. Larger values give finer frequency resolution and a longer time window.">
+                ACQ
+                <select id="fftSize" name="fftSize">
+                    <option>256</option>
+                    <option>512</option>
+                    <option>1024</option>
+                    <option selected>2048</option>
+                    <option>4096</option>
+                    <option>8192</option>
+                    <option>16384</option>
+                    <option>32768</option>
+                </select>
+            </label>
+            <label title="Trigger search window as a percentage of the view. 0 disables stabilization.">
+                TRIG
+                <input id="xStabilization" name="xStabilization" type="number" min="0" max="20" step="1"
+                    value="10" />
+                %
+            </label>
+            <label class="check" title="Hold the current frame and suspend audio capture.">
+                <input id="paused" name="paused" type="checkbox" />
+                HOLD
+            </label>
+            <label class="check" title="Show or hide the FFT spectrum plot.">
+                <input id="showFft" name="showFft" type="checkbox" checked />
+                FFT
+            </label>
+        </form>
 
-            <div id="gains" class="gains" aria-label="Channel gains"></div>
+        <div id="gains" class="gains" aria-label="Channel gains"></div>
 
-            <span id="status" class="status" role="status" aria-live="polite"></span>
-        </div>
+        <p id="info" class="info">Requesting audio input…</p>
+        <span id="tech" class="tech" aria-live="off"></span>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
 
-        <div class="bar-row sub">
-            <p id="info" class="info">Requesting audio input…</p>
-            <span id="tech" class="tech" aria-live="off"></span>
-
-            <details class="notes">
-                <summary>Notes &amp; safety</summary>
-                <ul>
-                    <li>No cookies, analytics, or stored data — audio is processed locally in your browser.</li>
-                    <li>The audio input is the only data source; the page makes no network requests after loading.</li>
-                    <li>A cheap dedicated hardware oscilloscope is far better for measurements: sound cards are
-                        optimized for audio, not instrumentation.</li>
-                    <li>Prefer line-in over a microphone input.</li>
-                    <li>Never exceed the voltage your audio hardware accepts. Use safety resistors and clipping diodes
-                        on the input to protect it.</li>
-                    <li>Sound card ground is usually tied to motherboard ground, so its potential cannot be set freely.
-                    </li>
-                </ul>
-            </details>
-        </div>
+        <details class="notes">
+            <summary>Notes &amp; safety</summary>
+            <ul>
+                <li>No cookies, analytics, or stored data — audio is processed locally in your browser.</li>
+                <li>The audio input is the only data source; the page makes no network requests after loading.</li>
+                <li>A cheap dedicated hardware oscilloscope is far better for measurements: sound cards are
+                    optimized for audio, not instrumentation.</li>
+                <li>Prefer line-in over a microphone input.</li>
+                <li>Never exceed the voltage your audio hardware accepts. Use safety resistors and clipping diodes
+                    on the input to protect it.</li>
+                <li>Sound card ground is usually tied to motherboard ground, so its potential cannot be set freely.
+                </li>
+            </ul>
+        </details>
     </header>
 
     <main>

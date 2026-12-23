@@ -87,7 +87,7 @@ const boot = async (): Promise<void> => {
 
     const fftSizeControl = byId<HTMLSelectElement>('fftSize');
     const stabilizationControl = byId<HTMLInputElement>('xStabilization');
-    const settings: Settings = {
+    let settings: Settings = {
         fftSize: parseFftSize(fftSizeControl.value),
         xStabilization: parseXStabilization(stabilizationControl.value),
     };
@@ -199,9 +199,51 @@ const boot = async (): Promise<void> => {
     observer.observe(spectrumPlot.canvas);
     window.addEventListener('resize', resizePlots);
 
+    const syncUrl = (): void => {
+        const params = new URLSearchParams(window.location.search);
+        params.set('fftSize', String(settings.fftSize));
+        params.set('xStabilization', String(settings.xStabilization));
+        params.set('paused', pausedInput.checked ? '1' : '0');
+        params.set('showFft', showFftInput.checked ? '1' : '0');
+        try {
+            window.history.replaceState(null, '', `?${params.toString()}`);
+        } catch {
+            // Origins without history support (e.g. file://) simply skip URL syncing.
+        }
+    };
+
+    const applySettings = (): void => {
+        settings = {
+            fftSize: parseFftSize(fftSizeControl.value),
+            xStabilization: parseXStabilization(stabilizationControl.value),
+        };
+        fftSizeControl.value = String(settings.fftSize);
+        stabilizationControl.value = String(settings.xStabilization);
+        for (const analyzer of analyzers) analyzer.applySettings(settings);
+        oscilloscopePlot.refresh();
+        spectrumPlot.refresh();
+        info.textContent = formatInfo(
+            channelCount,
+            settings,
+            audioContext.sampleRate,
+            audioContext.baseLatency ?? 0,
+        );
+        if (hasData && (pausedInput.checked || audioContext.state !== 'running')) drawTraces();
+        syncUrl();
+    };
+
+    // Settings apply immediately; Enter in the form must not reload the page.
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applySettings();
+    });
+    fftSizeControl.addEventListener('change', applySettings);
+    stabilizationControl.addEventListener('change', applySettings);
+
     showFftInput.addEventListener('change', () => {
         spectrumPlot.canvas.hidden = !showFftInput.checked;
         resizePlots();
+        syncUrl();
     });
 
     const refreshStatus = (): void => {
@@ -235,7 +277,10 @@ const boot = async (): Promise<void> => {
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
 
-    pausedInput.addEventListener('change', () => void syncAudioState());
+    pausedInput.addEventListener('change', () => {
+        void syncAudioState();
+        syncUrl();
+    });
 
     oscilloscopePlot.clear();
     if (showFftInput.checked) spectrumPlot.clear();

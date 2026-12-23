@@ -245,6 +245,12 @@ export class PlotCanvas {
         this.clear();
     }
 
+    /** Rebuilds the cached background (grid and labels) after a settings change. */
+    refresh(): void {
+        this.background = null;
+        this.resize();
+    }
+
     clear(): void {
         if (!this.background) return;
         this.ctx.drawImage(this.background, 0, 0, this.cssWidth, this.cssHeight);

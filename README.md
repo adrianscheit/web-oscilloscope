@@ -43,15 +43,17 @@ anywhere on the page to start it.
 ## Usage
 
 The UI is a single non-scrolling screen: a compact control bar on top and the oscilloscope filling
-all remaining space. The FFT spectrum plot is shown below the oscilloscope and can be toggled off
-for a full-height time-domain view.
+all remaining space. On wide screens the control bar stays on a single line; on narrower screens
+its items wrap. The FFT spectrum plot is shown below the oscilloscope and can be toggled off for a
+full-height time-domain view.
 
 ### Controls
 
-All controls live in the top bar, labeled like a scope front panel:
+All controls live in the top bar, labeled like a scope front panel. Changes apply immediately — there
+is no separate apply button, and the page does not reload:
 
 - **ACQ** (record length / FFT size) — 256 … 32768 samples. Larger values give finer frequency
-  resolution but a longer time window. Applied with the **SET** button (a normal GET form submit).
+  resolution but a longer time window.
 - **TRIG** (trigger window) — percentage of the view used as the trigger search window around the
   center (0–20). `0` disables stabilization. The nearest falling-edge zero crossing aligns traces.
 - **HOLD** — suspends the audio context and freezes the current frame (status shows `HOLD` / `RUN`).
@@ -69,9 +71,10 @@ Settings can be pre-filled via the query string, using the same names as the for
 ?fftSize=4096&xStabilization=15&showFft=0
 ```
 
-Unknown parameters are ignored. Values are normalized: `fftSize` is snapped to a power of two in
-`256…32768`, and `xStabilization` is clamped to `0…20`. Checkbox parameters (`paused`, `showFft`)
-are enabled by any value except `0`, `false`, or `off`.
+The URL is kept in sync with the current settings via `history.replaceState`, so it can be copied
+and shared at any time. Unknown parameters are ignored. Values are normalized: `fftSize` is snapped
+to a power of two in `256…32768`, and `xStabilization` is clamped to `0…20`. Checkbox parameters
+(`paused`, `showFft`) are enabled by any value except `0`, `false`, or `off`.
 
 ### Reading the plots
 

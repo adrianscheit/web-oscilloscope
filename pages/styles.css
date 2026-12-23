@@ -51,29 +51,18 @@ body {
 .bar {
     flex: 0 0 auto;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 6px 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+    padding: 4px 10px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
     font-size: 12px;
 }
 
-.bar-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    min-width: 0;
-}
-
-.bar-row.sub {
-    gap: 8px;
-}
-
 .brand {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -88,7 +77,7 @@ body {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px 10px;
+    gap: 3px 8px;
 }
 
 .gains:empty {
@@ -107,9 +96,8 @@ label {
 }
 
 select,
-input[type="number"],
-button {
-    padding: 3px 6px;
+input[type="number"] {
+    padding: 2px 5px;
     background: #0b131c;
     color: var(--text);
     border: 1px solid var(--border);
@@ -120,29 +108,22 @@ button {
 }
 
 input[type="number"] {
-    width: 3.6em;
+    width: 4em;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 input[type="checkbox"] {
     accent-color: var(--accent);
 }
 
-button {
-    cursor: pointer;
-    color: var(--accent);
-    border-color: rgba(56, 189, 248, 0.4);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    font-size: 11px;
-    padding: 3px 9px;
-}
-
-button:hover {
-    background: #102030;
-}
-
 .status {
-    margin-left: auto;
     color: var(--accent);
     font-size: 11px;
     font-weight: 600;
@@ -153,6 +134,7 @@ button:hover {
 }
 
 .info {
+    flex: 1 1 12ch;
     margin: 0;
     color: var(--muted);
     font-size: 11px;
@@ -210,7 +192,6 @@ main {
 
 .notes {
     position: relative;
-    margin-left: auto;
     color: var(--muted);
     font-size: 11px;
 }
