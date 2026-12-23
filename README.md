@@ -12,6 +12,8 @@ analytics are used.
 - **Spectrum analyzer** (FFT) — frequency plot with an automatic peak-frequency marker.
 - **Multi-channel** — each input channel gets its own trace and gain slider (up to 6 distinct colors).
 - **Responsive high-DPI canvas** — crisp traces and labels on any screen size and pixel ratio.
+- **Live tech readout** — frame rate, frame time and canvas size (`fps · ms · px @DPR`), plus sample
+  rate, time window, frequency span, resolution per bin and audio base latency.
 - **Zero runtime dependencies** — a single small IIFE bundle, no frameworks, no network requests.
 - **Strict security posture** — CSP, referrer policy and nosniff meta tags; no inline scripts or styles.
 
@@ -40,25 +42,36 @@ anywhere on the page to start it.
 
 ## Usage
 
+The UI is a single non-scrolling screen: a compact control bar on top and the oscilloscope filling
+all remaining space. The FFT spectrum plot is shown below the oscilloscope and can be toggled off
+for a full-height time-domain view.
+
 ### Controls
 
-- **FFT size** — 256 … 32768 samples. Larger values give finer frequency resolution but a longer time
-  window. Applied with the **Apply** button (a normal GET form submit).
-- **X stabilization** — percentage of the view used as the trigger search window around the center
-  (0–20). `0` disables stabilization. The nearest falling-edge zero crossing is used to align traces.
-- **Pause** — suspends the audio context and freezes the current frame.
+All controls live in the top bar, labeled like a scope front panel:
+
+- **ACQ** (record length / FFT size) — 256 … 32768 samples. Larger values give finer frequency
+  resolution but a longer time window. Applied with the **SET** button (a normal GET form submit).
+- **TRIG** (trigger window) — percentage of the view used as the trigger search window around the
+  center (0–20). `0` disables stabilization. The nearest falling-edge zero crossing aligns traces.
+- **HOLD** — suspends the audio context and freezes the current frame (status shows `HOLD` / `RUN`).
+- **FFT** — toggles the spectrum plot on or off (the oscilloscope grows to fill the space).
 - **Gain** — per-channel input gain (1×–10×) applied before analysis.
+
+Critical problems (JavaScript disabled, missing/insecure `getUserMedia`, permission or device
+errors, startup failures) are reported in a red banner at the top of the page.
 
 ### URL parameters
 
 Settings can be pre-filled via the query string, using the same names as the form fields:
 
 ```
-?fftSize=4096&xStabilization=15
+?fftSize=4096&xStabilization=15&showFft=0
 ```
 
 Unknown parameters are ignored. Values are normalized: `fftSize` is snapped to a power of two in
-`256…32768`, and `xStabilization` is clamped to `0…20`.
+`256…32768`, and `xStabilization` is clamped to `0…20`. Checkbox parameters (`paused`, `showFft`)
+are enabled by any value except `0`, `false`, or `off`.
 
 ### Reading the plots
 

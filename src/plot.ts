@@ -61,13 +61,22 @@ const drawPanel = (
     ctx.fillStyle = 'rgba(2, 6, 12, 0.6)';
     ctx.fillRect(0, plotHeight, width, height - plotHeight);
 
+    // Classic 10 x 8 oscilloscope graticule with a brighter center crosshair.
     ctx.lineWidth = 1;
-    for (const ratio of [0.25, 0.5, 0.75]) {
-        const y = Math.round(plotHeight * ratio) + 0.5;
-        ctx.strokeStyle = ratio === 0.5 ? GRID_STRONG : GRID;
+    for (let i = 1; i < 8; i++) {
+        const y = Math.round((plotHeight * i) / 8) + 0.5;
+        ctx.strokeStyle = i === 4 ? GRID_STRONG : GRID;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+    for (let i = 1; i < 10; i++) {
+        const x = Math.round((width * i) / 10) + 0.5;
+        ctx.strokeStyle = i === 5 ? GRID_STRONG : GRID;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, plotHeight);
         ctx.stroke();
     }
 
@@ -194,6 +203,10 @@ export class PlotCanvas {
 
     get width(): number {
         return this.cssWidth;
+    }
+
+    get height(): number {
+        return this.cssHeight;
     }
 
     get plotHeight(): number {

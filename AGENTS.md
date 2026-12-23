@@ -61,9 +61,11 @@ bunx serve pages   # local preview
     `fetch`/XHR calls.
   - Put styles in `pages/styles.css`. Setting `element.style.*` from JS is acceptable, but prefer
     classes for anything non-dynamic.
-- **Keep the UI minimal.** Small CSS, dark theme, no UI libraries or icon packs. Preserve the
-  existing `id`s used by `main.ts` (`options`, `fftSize`, `xStabilization`, `paused`, `gains`,
-  `info`, `status`, `oscilloscope`, `fft`).
+- **Keep the UI minimal.** Small CSS, dark theme, no UI libraries or icon packs. The page is a
+  fixed, non-scrolling viewport: compact control bar on top, oscilloscope fills the rest, FFT plot
+  is toggled by `showFft`. Preserve the existing `id`s used by `main.ts` (`options`, `fftSize`,
+  `xStabilization`, `paused`, `showFft`, `gains`, `info`, `status`, `error`, `oscilloscope`,
+  `fft`).
 - **Query params are untrusted input.** Apply them only to matching form controls
   (`form.elements.namedItem`), never to `innerHTML`, and always normalize values through
   `parseFftSize` / `parseXStabilization`.
