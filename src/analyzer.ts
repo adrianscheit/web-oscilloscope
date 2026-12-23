@@ -1,4 +1,9 @@
-import { drawSpectrum, drawWaveform } from './plot';
+import {
+    drawSpectrum,
+    drawWaveform,
+    SPECTRUM_MAX_DB,
+    SPECTRUM_MIN_DB,
+} from './plot';
 import { maxTriggerShift, type Settings } from './settings';
 import { findTriggerOffset } from './trigger';
 
@@ -71,6 +76,10 @@ export class ChannelAnalyzer {
         this.analyzer = audioContext.createAnalyser();
         this.analyzer.fftSize = settings.fftSize;
         this.analyzer.smoothingTimeConstant = 0;
+        // Keep the byte frequency data mapped onto the same dB span the
+        // spectrum grid labels (see SPECTRUM_MIN_DB / SPECTRUM_MAX_DB in plot.ts).
+        this.analyzer.minDecibels = SPECTRUM_MIN_DB;
+        this.analyzer.maxDecibels = SPECTRUM_MAX_DB;
 
         this.timeData = new Uint8Array(settings.fftSize);
         this.fftData = new Uint8Array(this.analyzer.frequencyBinCount);

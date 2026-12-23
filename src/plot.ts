@@ -1,37 +1,35 @@
+import {
+    buildAxisTicks,
+    formatAmplitude,
+    formatDecibels,
+    formatFrequency,
+    formatNumber,
+    formatTime,
+    type AxisTicks,
+} from './grid';
+
 /** Height of the label strip below the plot area, in CSS pixels. */
 export const AXIS_HEIGHT = 36;
+/** Width of the label strip left of the plot area, in CSS pixels. */
+export const LEFT_AXIS_WIDTH = 46;
+/** AnalyserNode dB range mapped onto the spectrum's vertical axis. */
+export const SPECTRUM_MIN_DB = -100;
+export const SPECTRUM_MAX_DB = -30;
 
 const FONT = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const BACKGROUND = '#080d13';
-const GRID = 'rgba(148, 163, 184, 0.14)';
-const GRID_STRONG = 'rgba(148, 163, 184, 0.32)';
+const GRID_MINOR = 'rgba(148, 163, 184, 0.07)';
+const GRID_MAJOR = 'rgba(148, 163, 184, 0.24)';
+const GRID_ZERO = 'rgba(148, 163, 184, 0.45)';
+const AXIS_LINE = 'rgba(148, 163, 184, 0.35)';
 const TEXT = '#8493a5';
 const TEXT_STRONG = '#cbd5e1';
-
-const niceStep = (raw: number): number => {
-    const exponent = 10 ** Math.floor(Math.log10(raw));
-    const fraction = raw / exponent;
-    const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-    return nice * exponent;
-};
-
-const trimNumber = (value: number, digits: number): string =>
-    value.toFixed(digits).replace(/\.0+$|(\.\d*?)0+$/, '$1');
 
 const toRgba = (hex: string, alpha: number): string => {
     const r = Number.parseInt(hex.slice(1, 3), 16);
     const g = Number.parseInt(hex.slice(3, 5), 16);
     const b = Number.parseInt(hex.slice(5, 7), 16);
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-};
-
-export const formatFrequency = (hz: number): string => {
-    if (hz >= 1_000_000) return `${trimNumber(hz / 1_000_000, 2)} MHz`;
-    if (hz >= 1000) {
-        const khz = hz / 1000;
-        return `${trimNumber(khz, khz >= 100 ? 0 : khz >= 10 ? 1 : 2)} kHz`;
-    }
-    return `${trimNumber(hz, hz >= 100 ? 0 : 1)} Hz`;
 };
 
 const get2d = (canvas: HTMLCanvasElement): CanvasRenderingContext2D => {
@@ -46,6 +44,7 @@ const drawPanel = (
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
+    plotWidth: number,
     plotHeight: number,
 ): void => {
     ctx.fillStyle = BACKGROUND;
@@ -56,67 +55,197 @@ const drawPanel = (
     gradient.addColorStop(0.5, 'rgba(56, 189, 248, 0.015)');
     gradient.addColorStop(1, 'rgba(56, 189, 248, 0.09)');
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, plotHeight);
+    ctx.fillRect(LEFT_AXIS_WIDTH, 0, plotWidth, plotHeight);
 
     ctx.fillStyle = 'rgba(2, 6, 12, 0.6)';
     ctx.fillRect(0, plotHeight, width, height - plotHeight);
+    ctx.fillRect(0, 0, LEFT_AXIS_WIDTH, plotHeight);
 
-    // Classic 10 x 8 oscilloscope graticule with a brighter center crosshair.
+    ctx.strokeStyle = AXIS_LINE;
     ctx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-        const y = Math.round((plotHeight * i) / 8) + 0.5;
-        ctx.strokeStyle = i === 4 ? GRID_STRONG : GRID;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-    }
-    for (let i = 1; i < 10; i++) {
-        const x = Math.round((width * i) / 10) + 0.5;
-        ctx.strokeStyle = i === 5 ? GRID_STRONG : GRID;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, plotHeight);
-        ctx.stroke();
-    }
-
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
     ctx.beginPath();
     ctx.moveTo(0, plotHeight + 0.5);
     ctx.lineTo(width, plotHeight + 0.5);
+    ctx.moveTo(LEFT_AXIS_WIDTH + 0.5, 0);
+    ctx.lineTo(LEFT_AXIS_WIDTH + 0.5, plotHeight);
     ctx.stroke();
 };
 
-interface GridLine {
-    readonly x: number;
-    readonly label: string;
-    readonly strong?: boolean;
+interface GridMapping {
+    readonly xToPx: (value: number) => number;
+    readonly yToPx: (value: number) => number;
+    readonly zeroX?: number;
+    readonly zeroY?: number;
 }
 
-const drawVerticalGrid = (
+const drawGridLines = (
+    ctx: CanvasRenderingContext2D,
+    plotWidth: number,
+    plotHeight: number,
+    xTicks: AxisTicks,
+    yTicks: AxisTicks,
+    mapping: GridMapping,
+): void => {
+    const { xToPx, yToPx, zeroX, zeroY } = mapping;
+
+    ctx.strokeStyle = GRID_MINOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const value of xTicks.minor) {
+        const x = Math.round(xToPx(value)) + 0.5;
+        if (x < 0 || x > plotWidth) continue;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, plotHeight);
+    }
+    for (const value of yTicks.minor) {
+        const y = Math.round(yToPx(value)) + 0.5;
+        if (y < 0 || y > plotHeight) continue;
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotWidth, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = GRID_MAJOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const value of xTicks.major) {
+        const x = Math.round(xToPx(value)) + 0.5;
+        if (x < 0 || x > plotWidth) continue;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, plotHeight);
+    }
+    for (const value of yTicks.major) {
+        const y = Math.round(yToPx(value)) + 0.5;
+        if (y < 0 || y > plotHeight) continue;
+        ctx.moveTo(0, y);
+        ctx.lineTo(plotWidth, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = GRID_ZERO;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (zeroX !== undefined) {
+        const x = Math.round(zeroX) + 0.5;
+        if (x >= 0 && x <= plotWidth) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, plotHeight);
+        }
+    }
+    if (zeroY !== undefined) {
+        const y = Math.round(zeroY) + 0.5;
+        if (y >= 0 && y <= plotHeight) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(plotWidth, y);
+        }
+    }
+    ctx.stroke();
+};
+
+const drawXLabels = (
+    ctx: CanvasRenderingContext2D,
+    plotWidth: number,
+    plotHeight: number,
+    height: number,
+    ticks: AxisTicks,
+    xToPx: (value: number) => number,
+    format: (value: number) => string,
+    rightInset = 0,
+): void => {
+    const labelY = plotHeight + (height - plotHeight) / 2;
+    ctx.font = FONT;
+    ctx.textBaseline = 'middle';
+
+    ctx.strokeStyle = GRID_MAJOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const value of ticks.major) {
+        const x = Math.round(xToPx(value)) + 0.5;
+        if (x < 0 || x > plotWidth) continue;
+        ctx.moveTo(x, plotHeight);
+        ctx.lineTo(x, plotHeight + 4);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = TEXT;
+    let lastRight = -Infinity;
+    for (const value of ticks.major) {
+        const x = xToPx(value);
+        if (x < 0 || x > plotWidth) continue;
+        const text = format(value);
+        const textWidth = ctx.measureText(text).width;
+        let left = x - textWidth / 2;
+        let anchor = x;
+        if (left < 2) {
+            left = 2;
+            anchor = 2;
+            ctx.textAlign = 'left';
+        } else if (left + textWidth > plotWidth - 2 - rightInset) {
+            left = plotWidth - 2 - rightInset - textWidth;
+            anchor = plotWidth - 2 - rightInset;
+            ctx.textAlign = 'right';
+        } else {
+            ctx.textAlign = 'center';
+        }
+        if (left < lastRight + 6) continue;
+        ctx.fillText(text, anchor, labelY);
+        lastRight = left + textWidth;
+    }
+};
+
+const drawYLabels = (
+    ctx: CanvasRenderingContext2D,
+    plotHeight: number,
+    ticks: AxisTicks,
+    yToPx: (value: number) => number,
+    format: (value: number) => string,
+): void => {
+    ctx.font = FONT;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    ctx.strokeStyle = GRID_MAJOR;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const value of ticks.major) {
+        const y = Math.round(yToPx(value)) + 0.5;
+        if (y < 0 || y > plotHeight) continue;
+        ctx.moveTo(LEFT_AXIS_WIDTH - 4, y);
+        ctx.lineTo(LEFT_AXIS_WIDTH, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = TEXT;
+    let lastY = Infinity;
+    for (const value of ticks.major) {
+        const y = yToPx(value);
+        if (y < 8 || y > plotHeight - 8) continue;
+        if (Math.abs(y - lastY) < 14) continue;
+        ctx.fillText(format(value), LEFT_AXIS_WIDTH - 7, y);
+        lastY = y;
+    }
+};
+
+const drawYUnit = (ctx: CanvasRenderingContext2D, unit: string): void => {
+    ctx.font = FONT;
+    ctx.fillStyle = TEXT_STRONG;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(unit, LEFT_AXIS_WIDTH / 2, 10);
+};
+
+const drawGridReadout = (
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
     plotHeight: number,
-    lines: readonly GridLine[],
+    text: string,
 ): void => {
-    const labelY = plotHeight + (height - plotHeight) / 2;
     ctx.font = FONT;
-    ctx.textAlign = 'center';
+    ctx.fillStyle = TEXT_STRONG;
+    ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-
-    for (const line of lines) {
-        const x = Math.round(line.x) + 0.5;
-        ctx.strokeStyle = line.strong ? GRID_STRONG : GRID;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, plotHeight);
-        ctx.stroke();
-
-        const textX = Math.min(Math.max(line.x, 24), width - 24);
-        ctx.fillStyle = line.strong ? TEXT_STRONG : TEXT;
-        ctx.fillText(line.label, textX, labelY);
-    }
+    ctx.fillText(text, width - 8, plotHeight + (height - plotHeight) / 2);
 };
 
 export const drawOscilloscopeGrid = (
@@ -126,26 +255,47 @@ export const drawOscilloscopeGrid = (
     fftSize: number,
     sampleRate: number,
 ): void => {
-    const plotHeight = height - AXIS_HEIGHT;
-    drawPanel(ctx, width, height, plotHeight);
+    const plotWidth = Math.max(1, width - LEFT_AXIS_WIDTH);
+    const plotHeight = Math.max(1, height - AXIS_HEIGHT);
+    drawPanel(ctx, width, height, plotWidth, plotHeight);
 
     const totalMs = (fftSize * 1000) / sampleRate;
     const halfMs = totalMs / 2;
-    const step = niceStep(halfMs / 4);
-    const count = Math.floor(halfMs / step);
-    const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
-    const lines: GridLine[] = [];
+    const xTicks = buildAxisTicks(-halfMs, halfMs, plotWidth);
+    const yTicks = buildAxisTicks(-1, 1, plotHeight, 30, 8);
 
-    for (let i = -count; i <= count; i++) {
-        const ms = i * step;
-        lines.push({
-            x: width * (0.5 + ms / totalMs),
-            label: `${trimNumber(ms, digits)} ms`,
-            strong: i === 0,
-        });
-    }
+    const xToPx = (ms: number): number => ((ms + halfMs) / totalMs) * plotWidth;
+    const yToPx = (amp: number): number => ((1 - amp) / 2) * plotHeight;
 
-    drawVerticalGrid(ctx, width, height, plotHeight, lines);
+    const readout = `${formatTime(xTicks.majorStep, xTicks.majorStep)}/div · ${formatNumber(yTicks.majorStep, yTicks.majorStep)} FS/div`;
+    ctx.font = FONT;
+    const readoutWidth = ctx.measureText(readout).width + 16;
+
+    ctx.save();
+    ctx.translate(LEFT_AXIS_WIDTH, 0);
+    drawGridLines(ctx, plotWidth, plotHeight, xTicks, yTicks, {
+        xToPx,
+        yToPx,
+        zeroX: xToPx(0),
+        zeroY: yToPx(0),
+    });
+    drawXLabels(
+        ctx,
+        plotWidth,
+        plotHeight,
+        height,
+        xTicks,
+        xToPx,
+        (ms) => formatTime(ms, xTicks.majorStep),
+        readoutWidth,
+    );
+    ctx.restore();
+
+    drawYLabels(ctx, plotHeight, yTicks, yToPx, (amp) =>
+        formatAmplitude(amp, yTicks.majorStep),
+    );
+    drawYUnit(ctx, 'FS');
+    drawGridReadout(ctx, width, height, plotHeight, readout);
 };
 
 export const drawSpectrumGrid = (
@@ -154,22 +304,42 @@ export const drawSpectrumGrid = (
     height: number,
     sampleRate: number,
 ): void => {
-    const plotHeight = height - AXIS_HEIGHT;
-    drawPanel(ctx, width, height, plotHeight);
+    const plotWidth = Math.max(1, width - LEFT_AXIS_WIDTH);
+    const plotHeight = Math.max(1, height - AXIS_HEIGHT);
+    drawPanel(ctx, width, height, plotWidth, plotHeight);
 
     const nyquist = sampleRate / 2;
-    const step = niceStep(nyquist / 5);
-    const lines: GridLine[] = [];
+    const xTicks = buildAxisTicks(0, nyquist, plotWidth);
+    const yTicks = buildAxisTicks(SPECTRUM_MIN_DB, SPECTRUM_MAX_DB, plotHeight, 30, 8);
 
-    for (let hz = 0; hz <= nyquist + step * 0.001; hz += step) {
-        lines.push({
-            x: (hz / nyquist) * width,
-            label: formatFrequency(hz),
-            strong: hz === 0,
-        });
-    }
+    const xToPx = (hz: number): number => (hz / nyquist) * plotWidth;
+    const yToPx = (db: number): number =>
+        ((SPECTRUM_MAX_DB - db) / (SPECTRUM_MAX_DB - SPECTRUM_MIN_DB)) * plotHeight;
 
-    drawVerticalGrid(ctx, width, height, plotHeight, lines);
+    const readout = `${formatFrequency(xTicks.majorStep)}/div · ${formatNumber(yTicks.majorStep, yTicks.majorStep)} dB/div`;
+    ctx.font = FONT;
+    const readoutWidth = ctx.measureText(readout).width + 16;
+
+    ctx.save();
+    ctx.translate(LEFT_AXIS_WIDTH, 0);
+    drawGridLines(ctx, plotWidth, plotHeight, xTicks, yTicks, { xToPx, yToPx });
+    drawXLabels(
+        ctx,
+        plotWidth,
+        plotHeight,
+        height,
+        xTicks,
+        xToPx,
+        formatFrequency,
+        readoutWidth,
+    );
+    ctx.restore();
+
+    drawYLabels(ctx, plotHeight, yTicks, yToPx, (db) =>
+        formatDecibels(db, yTicks.majorStep),
+    );
+    drawYUnit(ctx, 'dB');
+    drawGridReadout(ctx, width, height, plotHeight, readout);
 };
 
 /**
@@ -207,6 +377,10 @@ export class PlotCanvas {
 
     get height(): number {
         return this.cssHeight;
+    }
+
+    get plotWidth(): number {
+        return Math.max(1, this.cssWidth - LEFT_AXIS_WIDTH);
     }
 
     get plotHeight(): number {
@@ -257,7 +431,6 @@ export class PlotCanvas {
     }
 }
 
-
 export const drawWaveform = (
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -269,7 +442,8 @@ export const drawWaveform = (
     const length = data.length;
     if (length < 2) return;
 
-    const scaleY = plotHeight / 255;
+    // 8-bit PCM is centered at 128: 0 maps to the bottom, 255 to the top.
+    const scaleY = plotHeight / 256;
 
     if (length / width <= 8) {
         const scaleX = width / length;
@@ -283,7 +457,7 @@ export const drawWaveform = (
         ctx.beginPath();
         for (let i = 0; i < length; i++) {
             const x = (i - triggerOffset) * scaleX;
-            const y = data[i]! * scaleY;
+            const y = (256 - data[i]!) * scaleY;
             if (i === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
         }
@@ -296,8 +470,8 @@ export const drawWaveform = (
     // column. This keeps large FFT sizes cheap without hiding narrow spikes,
     // and stays readable instead of turning into a solid block.
     const columns = Math.max(1, Math.floor(width));
-    const mins = new Float32Array(columns).fill(plotHeight);
-    const maxs = new Float32Array(columns);
+    const tops = new Float32Array(columns);
+    const bottoms = new Float32Array(columns);
     const valid = new Uint8Array(columns);
 
     for (let column = 0; column < columns; column++) {
@@ -314,8 +488,8 @@ export const drawWaveform = (
             if (value < min) min = value;
             if (value > max) max = value;
         }
-        mins[column] = min * scaleY;
-        maxs[column] = max * scaleY;
+        tops[column] = (256 - max) * scaleY;
+        bottoms[column] = (256 - min) * scaleY;
         valid[column] = 1;
     }
 
@@ -330,12 +504,12 @@ export const drawWaveform = (
         const runEnd = column;
 
         for (let c = runStart; c <= runEnd; c++) {
-            const y = maxs[c]!;
+            const y = tops[c]!;
             if (c === runStart) ctx.moveTo(c + 0.5, y);
             else ctx.lineTo(c + 0.5, y);
         }
         for (let c = runEnd; c >= runStart; c--) {
-            ctx.lineTo(c + 0.5, mins[c]!);
+            ctx.lineTo(c + 0.5, bottoms[c]!);
         }
         ctx.closePath();
         column = runEnd + 1;
@@ -431,7 +605,7 @@ export const drawSpectrum = (
                 const value = fftData[i]!;
                 if (value > peak) peak = value;
             }
-            xs.push((column + 0.5) / columns * width);
+            xs.push(((column + 0.5) / columns) * width);
             ys.push(plotHeight - peak * amplitudeScale);
         }
     }

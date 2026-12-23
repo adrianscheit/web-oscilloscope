@@ -43,12 +43,14 @@ bunx serve pages   # local preview
   handles pause/resume and the `requestAnimationFrame` loop.
 - `src/analyzer.ts` — `ChannelAnalyzer`: per-channel `GainNode` + `AnalyserNode`, buffer sampling,
   and creation of the gain slider control.
+- `src/grid.ts` — pure two-level axis tick generation (`buildAxisTicks`, `niceStep`) and label
+  formatters (`formatTime`, `formatFrequency`, `formatAmplitude`, `formatDecibels`).
 - `src/plot.ts` — all canvas drawing: cached background grids/axes, `PlotCanvas` (DPR-aware sizing),
-  `drawWaveform`, `drawSpectrum`, peak marker/tag, formatting helpers.
+  `drawWaveform`, `drawSpectrum`, peak marker/tag.
 - `src/settings.ts` — pure parsing/clamping (`parseFftSize`, `parseXStabilization`,
   `maxTriggerShift`) and `Settings` type.
 - `src/trigger.ts` — pure `findTriggerOffset`: nearest falling-edge zero crossing around the center.
-- `src/*.test.ts` — unit tests for pure modules (settings, trigger).
+- `src/*.test.ts` — unit tests for pure modules (settings, trigger, grid).
 - `pages/index.html`, `pages/styles.css` — static UI.
 
 ## Invariants and conventions
@@ -79,6 +81,8 @@ bunx serve pages   # local preview
 - **Rendering.** Canvases are sized from CSS `getBoundingClientRect()` × `devicePixelRatio`;
   drawing uses CSS-pixel logical coordinates after `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`.
   Static grid/labels are cached in an offscreen canvas and repainted every frame via `drawImage`.
+  Grids are two-level (thin minor lines, brighter major lines with labels) and the plot area is inset
+  by `LEFT_AXIS_WIDTH` for the y-axis labels; traces are drawn translated by that inset.
   Recompute the cached background on `resize()` / `ResizeObserver`; if paused, redraw the frozen
   traces from the last sampled buffers.
 - **Canvas 2D is intentional; do not rewrite the plots in WebGL2.** Two plots with ≤6 traces at

@@ -1,5 +1,5 @@
 import { ChannelAnalyzer } from './analyzer';
-import { drawOscilloscopeGrid, drawSpectrumGrid, PlotCanvas } from './plot';
+import { drawOscilloscopeGrid, drawSpectrumGrid, LEFT_AXIS_WIDTH, PlotCanvas } from './plot';
 import { parseFftSize, parseXStabilization, type Settings } from './settings';
 
 const CHANNEL_COLORS = [
@@ -171,19 +171,31 @@ const boot = async (): Promise<void> => {
         const showFft = showFftInput.checked;
         oscilloscopePlot.clear();
         if (showFft) spectrumPlot.clear();
+
+        const scopeCtx = oscilloscopePlot.ctx;
+        scopeCtx.save();
+        scopeCtx.translate(LEFT_AXIS_WIDTH, 0);
+        // Keep trigger-shifted traces and their glow inside the plot area so
+        // they never paint over the y-axis labels or the axis strips.
+        scopeCtx.beginPath();
+        scopeCtx.rect(0, 0, oscilloscopePlot.plotWidth, oscilloscopePlot.plotHeight);
+        scopeCtx.clip();
         for (const analyzer of analyzers) {
-            analyzer.drawWaveform(
-                oscilloscopePlot.ctx,
-                oscilloscopePlot.width,
-                oscilloscopePlot.plotHeight,
-            );
-            if (showFft) {
-                analyzer.drawSpectrum(
-                    spectrumPlot.ctx,
-                    spectrumPlot.width,
-                    spectrumPlot.plotHeight,
-                );
+            analyzer.drawWaveform(scopeCtx, oscilloscopePlot.plotWidth, oscilloscopePlot.plotHeight);
+        }
+        scopeCtx.restore();
+
+        if (showFft) {
+            const fftCtx = spectrumPlot.ctx;
+            fftCtx.save();
+            fftCtx.translate(LEFT_AXIS_WIDTH, 0);
+            fftCtx.beginPath();
+            fftCtx.rect(0, 0, spectrumPlot.plotWidth, spectrumPlot.plotHeight);
+            fftCtx.clip();
+            for (const analyzer of analyzers) {
+                analyzer.drawSpectrum(fftCtx, spectrumPlot.plotWidth, spectrumPlot.plotHeight);
             }
+            fftCtx.restore();
         }
     };
 

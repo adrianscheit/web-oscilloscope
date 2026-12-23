@@ -78,10 +78,13 @@ to a power of two in `256…32768`, and `xStabilization` is clamped to `0…20`.
 
 ### Reading the plots
 
+- Both plots use a two-level grid: thin minor lines subdivide the brighter major lines, and the major
+  lines carry the axis labels. The bottom-right readout shows the current major division size
+  (`ms/div · FS/div` for the oscilloscope, `Hz/div · dB/div` for the spectrum).
 - The oscilloscope x-axis is labeled in milliseconds relative to the center of the buffer; the y-axis is
-  the 8-bit PCM sample value centered at 128.
-- The spectrum x-axis spans 0 Hz to Nyquist (half the sample rate). The boxed tag marks the strongest
-  frequency bin.
+  full-scale amplitude (`FS`, ±1) centered on the zero line.
+- The spectrum x-axis spans 0 Hz to Nyquist (half the sample rate); the y-axis spans −100 to −30 dB.
+  The boxed tag marks the strongest frequency bin.
 
 ## Hardware safety
 
@@ -109,6 +112,7 @@ headers (including `Permissions-Policy: microphone=(self)`).
 src/
   main.ts        Bootstrap: DOM, audio capture, render loop
   analyzer.ts    Per-channel AnalyserNode + gain control
+  grid.ts        Two-level axis tick generation and label formatting
   plot.ts        Canvas rendering: grids, waveform, spectrum, peak tag
   settings.ts    Pure parsing/clamping of FFT size and stabilization
   trigger.ts     Pure trigger/zero-crossing search
