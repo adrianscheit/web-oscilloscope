@@ -2,62 +2,76 @@
 <html lang="en">
 
 <head>
-    <title>WEB Oscilloscope</title>
     <meta charset="utf-8" />
-    <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
-    <meta name="description" content="GitHub pages with Oscilloscope tool" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'" />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Minimal web oscilloscope and spectrum analyzer built on the Web Audio API." />
     <meta name="author" content="Adrian Scheit" />
-    <style>
-        #oscilloscope {
-            width: 100%;
-            height: 300px;
-        }
-    </style>
+    <title>WEB Oscilloscope</title>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
+    <link rel="stylesheet" href="styles.css" />
 </head>
 
 <body>
-    <p>
-        Notices:
-    <ul>
-        <li>This page does not use cookies.</li>
-        <li>This page does not save any user data.</li>
-        <li>This page is not any comercial page.</li>
-        <li>It uses audio signal as source of the data</li>
-        <li>Even very cheep real hardware oscilloscope is way better then this, because audio card are very limited and optimalized for sound only</li>
-        <li>When possible use line-in</li>
-        <li>Never put more voltage then the maximum accepted by your hardware</li>
-        <li>Always use some safty resistors and diodes on the input to prevent the hardware from burning</li>
-        <li>Remember that soundcard ground is usually connected to the motherboard ground, so you can not set the potential of it</li>
-        <li id="info">Tech info: </li>
-    </ul>
-    </p>
-    <form>
-        <fieldset>
-            <legend>Options</legend>
-            <label>
-                fftSize=
-                <select name="fftSize">
-                    <option>256</option>
-                    <option>512</option>
-                    <option>1024</option>
-                    <option selected>2048</option>
-                    <option>4096</option>
-                    <option>8192</option>
-                    <option>16384</option>
-                    <option>32768</option>
-                </select>
-            </label>
-            <label>
-                xStabilization=
-                <input type="number" name="xStabilization" min="0" max="20" value="10" step="1" />%
-            </label>
-            <input type="submit" />
-        </fieldset>
+    <header>
+        <h1>WEB <span>Oscilloscope</span></h1>
+        <p id="info" class="info">Requesting audio input…</p>
+    </header>
+
+    <form id="options" class="panel">
+        <label>
+            FFT size
+            <select id="fftSize" name="fftSize">
+                <option>256</option>
+                <option>512</option>
+                <option>1024</option>
+                <option selected>2048</option>
+                <option>4096</option>
+                <option>8192</option>
+                <option>16384</option>
+                <option>32768</option>
+            </select>
+        </label>
+        <label title="Trigger search window as a percentage of the view. 0 disables stabilization.">
+            X stabilization
+            <input id="xStabilization" name="xStabilization" type="number" min="0" max="20" step="1"
+                value="10" />
+            %
+        </label>
+        <label class="check">
+            <input id="paused" type="checkbox" />
+            Pause
+        </label>
+        <button type="submit">Apply</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
     </form>
-    <label><input id="paused" type="checkbox" />PAUSE</label>
-    <div id="gains">Gains: </div>
-    <canvas id="oscilloscope"></canvas>
-    <canvas id="fft"></canvas>
+
+    <div id="gains" class="gains" aria-label="Channel gains"></div>
+
+    <main>
+        <canvas id="oscilloscope" aria-label="Oscilloscope time-domain waveform"></canvas>
+        <canvas id="fft" aria-label="Audio frequency spectrum"></canvas>
+    </main>
+
+    <details class="notes">
+        <summary>Notes &amp; safety</summary>
+        <ul>
+            <li>No cookies, analytics, or stored data — audio is processed locally in your browser.</li>
+            <li>The audio input is the only data source; the page makes no network requests after loading.</li>
+            <li>A cheap dedicated hardware oscilloscope is far better for measurements: sound cards are optimized for
+                audio, not instrumentation.</li>
+            <li>Prefer line-in over a microphone input.</li>
+            <li>Never exceed the voltage your audio hardware accepts. Use safety resistors and clipping diodes on the
+                input to protect it.</li>
+            <li>Sound card ground is usually tied to motherboard ground, so its potential cannot be set freely.</li>
+        </ul>
+    </details>
+
     <script src="index.js"></script>
 </body>
+
+</html>

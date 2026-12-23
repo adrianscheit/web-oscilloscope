@@ -1,5 +1,120 @@
 # WEB Oscilloscope
 
-https://adrianscheit.github.io/web-oscilloscope/
+[Live demo](https://adrianscheit.github.io/web-oscilloscope/)
 
-Simple and limited oscilloscope implementation using WEB Audio API.
+A minimal, dependency-free oscilloscope and spectrum analyzer that runs entirely in the browser using the
+Web Audio API. Audio is captured locally with `getUserMedia`, so nothing is uploaded and no cookies or
+analytics are used.
+
+## Features
+
+- **Oscilloscope** (time domain) — per-channel waveform with trigger stabilization to reduce horizontal jitter.
+- **Spectrum analyzer** (FFT) — frequency plot with an automatic peak-frequency marker.
+- **Multi-channel** — each input channel gets its own trace and gain slider (up to 6 distinct colors).
+- **Responsive high-DPI canvas** — crisp traces and labels on any screen size and pixel ratio.
+- **Zero runtime dependencies** — a single small IIFE bundle, no frameworks, no network requests.
+- **Strict security posture** — CSP, referrer policy and nosniff meta tags; no inline scripts or styles.
+
+## Quick start
+
+Requires [Bun](https://bun.sh/) 1.4 or newer.
+
+```sh
+bun install
+bun run build       # type-check, bundle src/main.ts -> pages/index.js
+bunx serve pages    # or any static file server, then open http://localhost:3000
+```
+
+Grant microphone/audio-input permission when prompted. If the browser suspends audio, click or tap
+anywhere on the page to start it.
+
+### Scripts
+
+| Script             | Description                                                              |
+| ------------------ | ------------------------------------------------------------------------ |
+| `bun run dev`      | Rebuild `pages/index.js` in watch mode.                                  |
+| `bun run typecheck`| Run TypeScript 7 (`tsc --noEmit`) with strict settings.                  |
+| `bun run bundle`   | Bundle `src/main.ts` to `pages/index.js` (browser IIFE, minified).       |
+| `bun run build`    | `typecheck` followed by `bundle`.                                        |
+| `bun test`         | Run the unit tests with Bun's built-in test runner.                      |
+
+## Usage
+
+### Controls
+
+- **FFT size** — 256 … 32768 samples. Larger values give finer frequency resolution but a longer time
+  window. Applied with the **Apply** button (a normal GET form submit).
+- **X stabilization** — percentage of the view used as the trigger search window around the center
+  (0–20). `0` disables stabilization. The nearest falling-edge zero crossing is used to align traces.
+- **Pause** — suspends the audio context and freezes the current frame.
+- **Gain** — per-channel input gain (1×–10×) applied before analysis.
+
+### URL parameters
+
+Settings can be pre-filled via the query string, using the same names as the form fields:
+
+```
+?fftSize=4096&xStabilization=15
+```
+
+Unknown parameters are ignored. Values are normalized: `fftSize` is snapped to a power of two in
+`256…32768`, and `xStabilization` is clamped to `0…20`.
+
+### Reading the plots
+
+- The oscilloscope x-axis is labeled in milliseconds relative to the center of the buffer; the y-axis is
+  the 8-bit PCM sample value centered at 128.
+- The spectrum x-axis spans 0 Hz to Nyquist (half the sample rate). The boxed tag marks the strongest
+  frequency bin.
+
+## Hardware safety
+
+A dedicated hardware oscilloscope is far better for measurements — sound cards are optimized for audio,
+not instrumentation. If you connect external signals:
+
+- Prefer line-in over a microphone input.
+- Never exceed the voltage your audio input accepts.
+- Use current-limiting resistors and clipping diodes to protect the input.
+- Sound card ground is usually tied to motherboard ground, so its potential cannot be set freely.
+
+## Security
+
+`pages/index.html` sets a strict Content-Security-Policy meta tag (`default-src 'none'` with only
+same-origin script/style and `data:` images), `Referrer-Policy: no-referrer`, and
+`X-Content-Type-Options: nosniff`. Styles live in `pages/styles.css` instead of inline `<style>` and the
+bundle is a plain same-origin script so no `'unsafe-inline'` or `'unsafe-eval'` is needed.
+
+Meta tags are defense-in-depth; for deployments with header control, also send the equivalent HTTP
+headers (including `Permissions-Policy: microphone=(self)`).
+
+## Project structure
+
+```
+src/
+  main.ts        Bootstrap: DOM, audio capture, render loop
+  analyzer.ts    Per-channel AnalyserNode + gain control
+  plot.ts        Canvas rendering: grids, waveform, spectrum, peak tag
+  settings.ts    Pure parsing/clamping of FFT size and stabilization
+  trigger.ts     Pure trigger/zero-crossing search
+  *.test.ts      Bun unit tests
+pages/
+  index.html     Static page with security meta tags
+  styles.css     Minimal dark theme
+  index.js       Generated bundle (git-ignored)
+.github/workflows/pipeline.yml  Bun build + deploy to GitHub Pages
+```
+
+## Deployment
+
+Pushing to `main` triggers the GitHub Actions workflow, which installs dependencies with Bun, runs the
+tests and build, and deploys `pages/` to GitHub Pages.
+
+## Notes
+
+- No cookies, analytics, or stored data.
+- The audio input is the only data source.
+- This is not a commercial product.
+
+## License
+
+UNLICENSED — see repository owner. Author: Adrian Scheit.
