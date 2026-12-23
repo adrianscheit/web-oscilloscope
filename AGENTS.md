@@ -21,7 +21,8 @@ one small CSS file, and one bundled script.
 - **Bundling:** `bun build src/main.ts --outfile pages/index.js --target browser --format iife --minify`.
   `pages/index.js` is generated and git-ignored; never edit it by hand.
 - **Type-check:** `bun run typecheck` (runs `tsc --noEmit` through Bun).
-- **Tests:** `bun test` using `bun:test` (`describe`/`test`/`expect`).
+- **Tests:** `bun test` using the auto-injected `bun:test` globals (`describe`/`test`/`expect`),
+  typed via `bun-types/test-globals` in `tsconfig.json`; no `bun:test` import needed.
 - **CI/CD:** `.github/workflows/pipeline.yml` uses `oven-sh/setup-bun@v2`, then
   `bun install --frozen-lockfile`, `bun test`, `bun run build`, and deploys `pages/`.
   `.github/dependabot.yml` keeps the Bun dependencies and GitHub Actions updated weekly (grouped).
@@ -50,7 +51,8 @@ bunx serve pages   # local preview
 - `src/settings.ts` — pure parsing/clamping (`parseFftSize`, `parseXStabilization`,
   `maxTriggerShift`) and `Settings` type.
 - `src/trigger.ts` — pure `findTriggerOffset`: nearest falling-edge zero crossing around the center.
-- `src/*.test.ts` — unit tests for pure modules (settings, trigger, grid).
+- `tests/*.test.ts` — unit tests for pure modules (settings, trigger, grid); test globals are
+  available without importing from `bun:test`.
 - `pages/index.html`, `pages/styles.css` — static UI.
 
 ## Invariants and conventions
@@ -102,7 +104,7 @@ bunx serve pages   # local preview
 ## When changing code
 
 1. Run `bun test` and `bun run build` before finishing; both must pass.
-2. Add/adjust tests in `src/*.test.ts` for changes to parsing, clamping, or trigger logic.
+2. Add/adjust tests in `tests/*.test.ts` for changes to parsing, clamping, or trigger logic.
 3. If you add an HTML element used by `main.ts`, update `byId` lookups and keep `aria-label`s.
 4. Do not weaken CSP or add inline styles/scripts to make something work.
 5. Keep `README.md` accurate for user-facing behavior and `AGENTS.md` accurate for conventions.

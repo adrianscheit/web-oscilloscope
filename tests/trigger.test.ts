@@ -1,5 +1,4 @@
-import { describe, expect, test } from 'bun:test';
-import { findTriggerOffset } from './trigger';
+import { findTriggerOffset } from '../src/trigger';
 
 const flat = (length = 64): Uint8Array => new Uint8Array(length).fill(128);
 

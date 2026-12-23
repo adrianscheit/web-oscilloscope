@@ -1,4 +1,3 @@
-import { describe, expect, test } from 'bun:test';
 import {
     buildAxisTicks,
     formatAmplitude,
@@ -7,7 +6,7 @@ import {
     formatNumber,
     formatTime,
     niceStep,
-} from './grid';
+} from '../src/grid';
 
 describe('niceStep', () => {
     test('rounds up to 1, 2 or 5 times a power of ten', () => {

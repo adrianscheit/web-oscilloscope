@@ -1,11 +1,10 @@
-import { describe, expect, test } from 'bun:test';
 import {
     DEFAULT_FFT_SIZE,
     DEFAULT_X_STABILIZATION,
     maxTriggerShift,
     parseFftSize,
     parseXStabilization,
-} from './settings';
+} from '../src/settings';
 
 describe('parseFftSize', () => {
     test('accepts supported powers of two', () => {

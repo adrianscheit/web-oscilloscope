@@ -116,7 +116,8 @@ src/
   plot.ts        Canvas rendering: grids, waveform, spectrum, peak tag
   settings.ts    Pure parsing/clamping of FFT size and stabilization
   trigger.ts     Pure trigger/zero-crossing search
-  *.test.ts      Bun unit tests
+tests/
+  *.test.ts      Bun unit tests for pure modules
 pages/
   index.html     Static page with security meta tags
   styles.css     Minimal dark theme
